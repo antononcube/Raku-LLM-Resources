@@ -211,7 +211,7 @@ sub skills-configuration-arguments(
 # It would have been nice to just attache to the proto of &lm-configuration in "LLM::Functions"
 # another definition using multi sub, i.e. with :
 #   multi sub llm-configuration($spec, :$skills!, *%args) {...}
-# But instea
+# But instead an explicit attachment is done of similarly named sub.
 
 #| LLM-configuration with skills -- it is attached to &llm-configuration.
 #| (I.e. no need to use it by itself.)
