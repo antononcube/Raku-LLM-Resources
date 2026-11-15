@@ -128,23 +128,23 @@ use the 'activate-skill' tool with that skill's name to load its complete instru
 END
 
 #| Create skills prompt
-proto sub skills-prompt($dir-spec, :$format = 'XML', :$preamble = Whatever) is export {*}
+proto sub skills-prompt($dir-spec, :$format = 'XML', :$preamble = Whatever, Bool:D :p(:$pairs) = False) is export {*}
 
-multi sub skills-prompt($dir is copy = Whatever, :$format = 'XML', :$preamble = Whatever) {
+multi sub skills-prompt($dir is copy = Whatever, :$format = 'XML', :$preamble = Whatever, Bool:D :p(:$pairs) = False) {
 
     if $dir.isa(Whatever) {
         $dir = %*ENV<DEFAULT_AI_SKILLS_DIR> // $*HOME.add(<.codex skills>);
         $dir = $*HOME.add(<.claude skills>) unless $dir.d;
         return '' unless $dir.d;
-        return skills-prompt(dir($dir), :$format, :$preamble)
+        return skills-prompt(dir($dir), :$format, :$preamble, :$pairs)
     }
 
     return '' without $dir;
 
-    return skills-prompt([$dir, ], :$format, :$preamble)
+    return skills-prompt([$dir, ], :$format, :$preamble, :$pairs)
 }
 
-multi sub skills-prompt(@dirs, :$format is copy = 'XML', :$preamble is copy = Whatever) {
+multi sub skills-prompt(@dirs, :$format is copy = 'XML', :$preamble is copy = Whatever, Bool:D :p(:$pairs) = False) {
 
     if $format.isa(Whatever) { $format = 'json' }
     die 'The argument $format is exected to be one of "json", "xml", or Whatever.'
@@ -167,9 +167,54 @@ multi sub skills-prompt(@dirs, :$format is copy = 'XML', :$preamble is copy = Wh
     my $prompt;
     if $format.lc eq 'json' {
         $prompt = to-json({ skills => @skill-shorts });
-    } else {
+    } elsif $format.lc eq 'xml' {
         $prompt = @skill-shorts.map({ "<skill>\n\t<name>{$_<name>}</name>\n\t<description>{$_<description>}</description>\n</skill>" }).join("\n")
     }
 
-    return "$preamble\n\n$prompt"
+    $prompt = "$preamble\n\n$prompt";
+
+    if $pairs {
+        my %skill-files = @skill-dirs.grep(*.&is-valid-agent-skill).map({ LLM::Resources::AgentSkillValidator.parse-frontmatter($_)<name> => $_ });
+        return {:$prompt, :%skill-files}
+    }
+    return $prompt
+}
+
+#==========================================================
+# Skills configration arguments
+#==========================================================
+
+sub skills-configuration-arguments(
+        $dir,                          #| Skill directories spec.
+        :$format is copy = 'XML',      #| Format of skills list in the generated prompt.
+        :$preamble is copy = Whatever, #| Preamble of the generated prompt.
+        -->Map:D) is export {
+
+    my %res = skills-prompt($dir, :$format, :$preamble, :pairs);
+
+    #| Reads the full skill content from file name
+    sub activate-skill(
+            Str:D $skill-name #= skill name
+                       ) {
+        LLM::Resources::AgentSkillValidator.parse-skill-file(%res<skill-files>{$skill-name.lc})<body>
+    }
+
+    my $tool = LLM::Tool.new(&activate-skill);
+
+    return {prompt => %res<prompt>, :$tool}
+}
+
+#==========================================================
+# Extend &llm-configuration
+#==========================================================
+
+multi sub llm-configuration($spec, :$skills!, *%args) is export {
+    my %res = skills-configuration-arguments($skills);
+    if %res<prompt> {
+        my @prompts = [|(%args<prompts> // []), %res<prompt>];
+        my @tools = [|(%args<tools> // []), %res<tool>];
+        my %args2 = %args.grep(*.key ∉ <prompts tools skills>);
+        return llm-configuration($spec, :@prompts, :@tools, |%args2)
+    }
+    return llm-configuration($spec, |%args)
 }
