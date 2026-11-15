@@ -117,3 +117,59 @@ multi sub llm-resource-graph(
 sub is-valid-agent-skill($dir) is export {
     return LLM::Resources::AgentSkillValidator.new.is-valid($dir);
 }
+
+#==========================================================
+# Prompt for available agent skills
+#==========================================================
+
+my $skills-prompt-preamble = q:to/END/;
+Below are skills, each offering task-specific instructions. If the current task aligns with a skill's description,
+use the ActivateSkill tool with that skill's name to load its complete instructions.
+END
+
+#| Create skills prompt
+proto sub skills-prompt($dir-spec, :$format = 'XML', :$preamble = Whatever) is export {*}
+
+multi sub skills-prompt($dir is copy = Whatever, :$format = 'XML', :$preamble = Whatever) {
+
+    if $dir.isa(Whatever) {
+        $dir = %*ENV<DEFAULT_AI_SKILLS_DIR> // $*HOME.add(<.codex skills>);
+        $dir = $*HOME.add(<.claude skills>) unless $dir.d;
+        return '' unless $dir.d;
+        return skills-prompt(dir($dir), :$format, :$preamble)
+    }
+
+    return '' without $dir;
+
+    return skills-prompt([$dir, ], :$format, :$preamble)
+}
+
+multi sub skills-prompt(@dirs, :$format is copy = 'XML', :$preamble is copy = Whatever) {
+
+    if $format.isa(Whatever) { $format = 'json' }
+    die 'The argument $format is exected to be one of "json", "xml", or Whatever.'
+    unless $format ~~ Str:D && $format.lc ∈ <json xml>;
+
+    if $preamble.isa(Whatever) { $preamble = $skills-prompt-preamble }
+    die 'The argument $preamble is exected to be a string or Whatever.'
+    unless $preamble ~~ Str:D;
+
+    my @skill-dirs = @dirs.grep(*.&is-valid-agent-skill);
+
+    die 'None of the specified directories is a skill directory.'
+    unless @skill-dirs.elems > 0;
+
+    # Not issuing the message because the Whatever dir spec my give skills directory with system subdirectories.
+    #warn 'Some of the specified directories are not skill directories.'
+    #unless @skill-dirs.elems == @dirs.elems;
+
+    my @skill-shorts = @skill-dirs.map({ LLM::Resources::AgentSkillValidator.parse-frontmatter($_) });
+    my $prompt;
+    if $format.lc eq 'json' {
+        $prompt = to-json({ skills => @skill-shorts });
+    } else {
+        $prompt = @skill-shorts.map({ "<skill>\n\t<name>{$_<name>}</name>\n\t<description>{$_<description>}</description>\n</skill>" }).join("\n")
+    }
+
+    return "$preamble\n\n$prompt"
+}
