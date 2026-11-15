@@ -1,0 +1,15 @@
+use v6.d;
+use Test;
+use LLM::Resources;
+use LLM::Functions;
+
+plan *;
+
+## 1
+ok llm-configuration('chatgpt', skills => Whatever, max-tokens => 8192, model => 'gpt-5.1');
+
+## 2
+#say llm-configuration('chatgpt', skills => Whatever, max-tokens => 8192, model => 'gpt-5.1').Hash<prompt tools>;
+is llm-configuration('chatgpt', skills => Whatever, max-tokens => 8192, model => 'gpt-5.1').tools.elems > 0, True;
+
+done-testing;
