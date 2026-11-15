@@ -208,7 +208,14 @@ sub skills-configuration-arguments(
 # Extend &llm-configuration
 #==========================================================
 
-multi sub llm-configuration($spec, :$skills!, *%args) is export {
+# It would have been nice to just attache to the proto of &lm-configuration in "LLM::Functions"
+# another definition using multi sub, i.e. with :
+#   multi sub llm-configuration($spec, :$skills!, *%args) {...}
+# But instea
+
+#| LLM-configuration with skills -- it is attached to &llm-configuration.
+#| (I.e. no need to use it by itself.)
+sub llm-configuration-with-skills($spec, :$skills!, *%args) is export {
     my %res = skills-configuration-arguments($skills);
     if %res<prompt> {
         my @prompts = [|(%args<prompts> // []), %res<prompt>];
@@ -218,3 +225,6 @@ multi sub llm-configuration($spec, :$skills!, *%args) is export {
     }
     return llm-configuration($spec, |%args)
 }
+
+# Attach to &llm-configuration
+LLM::Functions::EXPORT::DEFAULT::<&llm-configuration>.add_dispatchee(&llm-configuration-with-skills);
