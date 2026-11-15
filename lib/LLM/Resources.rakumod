@@ -124,7 +124,7 @@ sub is-valid-agent-skill($dir) is export {
 
 my $skills-prompt-preamble = q:to/END/;
 Below are skills, each offering task-specific instructions. If the current task aligns with a skill's description,
-use the ActivateSkill tool with that skill's name to load its complete instructions.
+use the 'activate-skill' tool with that skill's name to load its complete instructions.
 END
 
 #| Create skills prompt
