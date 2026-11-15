@@ -190,7 +190,7 @@ class LLM::Resources::AgentSkillValidator {
 
     #| Parse the metadata of the skill file YAML header.
     #| The returned Hash has 'name' nad 'description' entries.
-    proto method parse-frontmatter(Str:D $content --> Hash:D) {*}
+    proto method parse-frontmatter($content --> Hash:D) {*}
 
     multi method parse-frontmatter(IO::Path:D $dir --> Hash:D) {
         my $file = self.find-skill-md($dir);
