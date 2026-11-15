@@ -1,8 +1,12 @@
 Revision history for "LLM::Resources"
 
+0.0.4 2026-11-15
+    - Sub for making a prompt and activation tool for available skills
+    - A multi sub version of &llm-configuration that takes skills argument
+
 0.0.3 2026-09-04
-    - Implemented &llm-dsl-translation and corresponding CLI script.
-    - Implemented agent skill validator.
+    - Implemented &llm-dsl-translation and corresponding CLI script
+    - Implemented agent skill validator
 
 0.0.2 2026-04-07
     - Documentation update: added LLM usage options and reference links
