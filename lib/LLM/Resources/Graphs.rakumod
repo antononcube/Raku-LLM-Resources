@@ -12,10 +12,16 @@ use Data::Importers;
 use Data::Translators;
 
 # For code generation
-use DSL::Translators;
 use DSL::Examples;
 use ML::FindTextualAnswer;
 use ML::NLPTemplateEngine;
+
+# use DSL::Translators;
+# The package "DSL::Translators" is for deterministic grammar-based code generation,
+# but it is very heavy on dependencies (12 "DSL::*" packages, 24 total) some which might not install
+# on a particular combination of operating system and Raku implementation.
+# Hence it is "optional" -- see below statements like:
+#   try require DSL::Translators
 
 # Generic
 use JSON::Fast;
@@ -122,6 +128,8 @@ my %langSeparator = Python => "\n.", Raku => "\n.", R => "%>%\n", WL => "⟹\n";
 my %code-generation-by-fallback =
         dsl-grammar => {
             eval-function => sub ($spec, $lang = 'Raku') {
+                try require DSL::Translators <&ToDSLCode>;
+                return '' if $!;
                 my $res = ToDSLCode($spec, to => $lang, format => 'CODE');
                 my $checkStr = 'my $obj = ML::SparseMatrixRecommender.new';
                 return do with $res.match(/ $checkStr /):g {
@@ -167,7 +175,11 @@ my %code-generation-by-fallback =
 
 my %code-generation-by-parallel-race =
         dsl-grammar => {
-            eval-function => sub ($spec, $lang = 'Raku') { ToDSLCode($spec, to => $lang, format => 'CODE') }
+            eval-function => sub ($spec, $lang = 'Raku') {
+                try require DSL::Translators <&ToDSLCode>;
+                return '' if $!;
+                ToDSLCode($spec, to => $lang, format => 'CODE')
+            }
         },
 
         workflow-name => {
