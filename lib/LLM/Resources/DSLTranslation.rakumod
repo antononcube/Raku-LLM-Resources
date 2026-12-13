@@ -20,6 +20,9 @@ my @mlLabels =
 # Map natural language labels to workflow names in "DSL::Examples"
 my %toMonNames = @mlLabels Z=> <ClCon LSAMon QRMon SMRMon DataReshaping TriesWithFrequencies>;
 
+# Map natural language labels to workflow names in "ML::NLPTemplateEngine"
+my %toNLPEngineNames = ['SMRMon', 'LSMMon', 'Latent Semantic Analysis'] Z=> ['Recommendations', 'LatentSemanticAnalysis', 'LatentSemanticAnalysis'];
+
 # Change the result of &llm-classify result into workflow names
 sub llm-ml-workflow($spec, :$llm-evaluator, Bool:D :$echo = False) {
     my $res = llm-classify($spec, @mlLabels, request => 'which of these workflows characterizes it', :$llm-evaluator, :$echo);
@@ -112,7 +115,8 @@ multi sub llm-dsl-translation(
             }
         }
         when 'nlp-template-engine' {
-            concretize($input, template => $workflow-spec, :$lang, :$llm-evaluator, :$echo)
+            my $template = %toNLPEngineNames{$workflow-spec} // $workflow-spec;
+            concretize($input, :$template, :$lang, :$llm-evaluator, :$echo)
         }
     }
 }
