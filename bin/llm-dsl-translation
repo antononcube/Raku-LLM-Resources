@@ -1,0 +1,44 @@
+#!/usr/bin/env raku
+use v6.d;
+
+use LLM::Resources::DSLTranslation;
+
+use LLM::Functions;
+
+my %*SUB-MAIN-OPTS = :named-anywhere;
+
+#| LLM-based DSL translation.
+sub MAIN(
+        Str:D $input,                                              #= String or a list of strings to translate.
+        Str:D :t(:to(:to-lang(:$lang))) = 'Whatever',              #= Language to translate to.
+        Str:D :conf(:llm(:$llm-conf)) = "chatgpt::gpt-5.6-luna",   #= LLM specification. (E.g. "gpt-5.2" or "openai::gpt-4.1-mini".)
+        Str:D :w(:workflow(:$workflow-spec)) = 'Whatever',         #= Workflow spec; string or Whatever.
+        Str:D :m(:$method) = 'Whatever',                           #= Method, one 'dsl-examples', 'nlp-template-engine' or Whatever.
+        :split-with(:separator(:$sep)) = 'Whatever',               #= Separator(s) to split the input with; string or regex.
+        Bool:D :$echo = False,                                     #= Whether to echo internal stages or not.
+         ) {
+    my $conf = do if $llm-conf.contains('::') {
+        my ($provider, $model) = $llm-conf.split('::');
+        # Provider names are different than the model families.
+        $provider = do given $provider {
+            when 'openai' { 'chatgpt' }
+            when 'google' { 'gemini' }
+            default { $_ }
+        }
+        llm-configuration($provider, :$model)
+    } else {
+        llm-configuration('chatgpt', model => $llm-conf)
+    }
+    my $llm-evaluator = llm-evaluator($conf);
+
+    my $res = llm-dsl-translation(
+            $input,
+            sep => $sep eq 'Whatever' ??  Whatever !! $sep,
+            workflow-spec => $workflow-spec eq 'Whatever' ??  Whatever !! $workflow-spec,
+            lang => $lang eq 'Whatever' ?? Whatever !! $lang,
+            :$llm-evaluator,
+            :$echo
+   );
+
+    say $res
+}
