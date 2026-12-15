@@ -99,6 +99,13 @@ multi sub llm-dsl-translation(
 
             my $examples = dsl-examples(){$lang}{$workflow-spec};
 
+            without $examples {
+                die "Unknown language $lang." without dsl-examples(){$lang};
+
+                die "Cannot find examples for the language $lang and workfkow $workflow-spec. " ~
+                        "Known $lang workflows are: \"{ dsl-examples(){$lang}.keys.join('", "') }\".";
+            }
+
             note "DSL examples : {$examples ?? to-json($examples, :pretty) !! $examples.raku}" if $echo;
 
             my &llm-pipeline-segment = llm-example-function($examples, :$llm-evaluator);
